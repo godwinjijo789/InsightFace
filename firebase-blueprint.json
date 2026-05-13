@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Student registration data with face embeddings",
+      "type": "object",
+      "properties": {
+        "registerNumber": { "type": "string", "description": "Unique ID for the student" },
+        "name": { "type": "string" },
+        "department": { "type": "string" },
+        "email": { "type": "string", "description": "Student or parent email address" },
+        "mobileNumber": { "type": "string" },
+        "parentMobile": { "type": "string", "description": "Parent's mobile number for notifications" },
+        "embeddings": { "type": "string", "description": "JSON string of face descriptor arrays" },
+        "photoUrls": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registerNumber", "name", "department", "mobileNumber", "embeddings"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Attendance logs",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "department": { "type": "string" },
+        "date": { "type": "string", "description": "YYYY-MM-DD" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "confidence": { "type": "number" },
+        "status": { "type": "string", "enum": ["Present"] },
+        "type": { "type": "string", "enum": ["Daily", "Period"] }
+      },
+      "required": ["studentId", "date", "timestamp", "status", "type"]
+    }
+  },
+  "firestore": {
+    "students": {
+      "schema": "Student",
+      "description": "Collection of registered students"
+    },
+    "attendance": {
+      "schema": "Attendance",
+      "description": "Collection of attendance marks"
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reminderTime": { "type": "string" },
+          "targetDepartments": { "type": "array" },
+          "enabled": { "type": "boolean" },
+          "dailyTimings": {
+            "type": "object",
+            "properties": {
+              "start": { "type": "string" },
+              "end": { "type": "string" }
+            }
+          },
+          "periodTimings": {
+            "type": "object",
+            "properties": {
+              "start": { "type": "string" },
+              "end": { "type": "string" }
+            }
+          }
+        }
+      },
+      "description": "Global system settings"
+    },
+    "admins": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      },
+      "description": "System administrators"
+    }
+  }
+}

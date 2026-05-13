@@ -1,0 +1,6 @@
+{
+  "name": "InsightFace - AI Attendance",
+  "description": "An AI-powered Student Attendance System using Face Recognition. Register students, match faces in real-time, and manage attendance reports.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}

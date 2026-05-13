@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'godwinjijo789@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Student Validation ---
+    function isValidStudent(data) {
+      let requiredFields = ['registerNumber', 'name', 'department', 'mobileNumber', 'embeddings', 'createdAt', 'photoUrls'];
+      return data.keys().hasAll(requiredFields)
+        && (data.keys().size() >= 7 && data.keys().size() <= 11)
+        && data.registerNumber is string && data.registerNumber.size() > 0 && data.registerNumber.size() <= 50
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.department is string && data.department.size() > 0 && data.department.size() <= 100
+        && data.mobileNumber is string && data.mobileNumber.size() >= 8 && data.mobileNumber.size() <= 20
+        && (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 100))
+        && (!data.keys().hasAny(['parentMobile']) || (data.parentMobile is string && data.parentMobile.size() >= 8 && data.parentMobile.size() <= 20))
+        && data.embeddings is string && data.embeddings.size() > 0
+        && data.createdAt == request.time;
+    }
+
+    // --- Attendance Validation ---
+    function isValidAttendance(data) {
+      let requiredFields = ['studentId', 'studentName', 'department', 'date', 'timestamp', 'status', 'type'];
+      return data.keys().hasAll(requiredFields)
+        && (data.keys().hasAny(['confidence', 'method']))
+        && data.studentId is string && data.studentId.size() > 0
+        && data.studentName is string && data.studentName.size() > 0
+        && data.department is string && data.department.size() > 0
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timestamp == request.time
+        && (!data.keys().hasAny(['confidence']) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 1))
+        && data.status == 'Present'
+        && data.type in ['Daily', 'Period'];
+    }
+
+    // --- Collections ---
+
+    match /admins/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAdmin() || (isSignedIn() && request.auth.token.email == 'godwinjijo789@gmail.com');
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true; // Publicly readable for timing checks
+      allow write: if isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow read, list: if true; // Publicly readable for face matching in camera
+      allow create: if isSignedIn() && isValidId(studentId) && isValidStudent(incoming());
+      allow update: if (isAdmin() || isSignedIn()) && isValidId(studentId) && isValidStudent(incoming())
+        && (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'mobileNumber', 'embeddings', 'photoUrls']));
+      allow delete: if isAdmin(); // Only admins can delete
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if true; // Dashboard access
+      allow create: if isValidId(attendanceId) && isValidAttendance(incoming())
+        // Verify student exists before marking attendance
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow list: if true;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
